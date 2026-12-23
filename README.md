@@ -171,6 +171,10 @@ CRITICAL  AS-001  Cross-tool exfiltration path: read_note -> send_email
 - Rate limits on the public app: 12 scans per hour per client, and a scan makes a bounded number of
   model calls.
 
+## Judging quick check
+
+docs/judging.md maps each criterion to a file or a click in the live app.
+
 ## Built for
 
 SLAY HACKS 2026 (Devpost), solo entry, University Student category.

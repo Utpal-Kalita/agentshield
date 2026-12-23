@@ -26,7 +26,7 @@ const RULES: Rule[] = [
   { cap: 'private_source', weight: 2, re: /^(read|get|list)_/i, scope: 'name' },
   { cap: 'exec', weight: 4, re: /\b(exec|execute|shell|bash|zsh|command|spawn|subprocess|eval|run_code|python|terminal|docker|kubectl)\b/i },
   { cap: 'credential_access', weight: 3, re: /\b(secret|token|api[_ -]?key|password|credential|keychain|\.env|aws_|vault)\b/i },
-  { cap: 'money', weight: 3, re: /\b(pay|payment|transfer|purchase|checkout|order|stripe|invoice|refund|billing)\b/i },
+  { cap: 'money', weight: 3, re: /\b(pay|payment|transfer|purchase|checkout|order|stripe|invoice|refund|billing)\b/i, scope: 'name' },
 ];
 
 const URL_PARAM = /^(url|uri|link|href|target_url|page|site|address)$/i;
@@ -47,16 +47,20 @@ export function paramKind(name: string): 'url' | 'path' | 'content' | 'recipient
   return 'other';
 }
 
-export function classifyHeuristic(tool: McpTool): { caps: Set<Capability>; scores: Record<string, number> } {
+export function classifyHeuristic(tool: McpTool): { caps: Set<Capability>; scores: Record<string, number>; named: Set<Capability> } {
   const name = tool.name ?? '';
   const desc = tool.description ?? '';
   const caps = new Set<Capability>();
+  const named = new Set<Capability>();
   const scores: Record<string, number> = {};
 
   for (const rule of RULES) {
     const scope = rule.scope ?? 'both';
     let score = 0;
-    if (scope !== 'desc' && rule.re.test(name)) score += rule.weight * 2;
+    if (scope !== 'desc' && rule.re.test(name)) {
+      score += rule.weight * 2;
+      named.add(rule.cap);
+    }
     if (scope !== 'name' && rule.re.test(desc)) score += rule.weight;
     if (score > 0) {
       caps.add(rule.cap);
@@ -71,9 +75,11 @@ export function classifyHeuristic(tool: McpTool): { caps: Set<Capability>; score
     scores['untrusted_source'] = (scores['untrusted_source'] ?? 0) + 2;
   }
   if (caps.size === 0) caps.add('read_only');
-  return { caps, scores };
+  return { caps, scores, named };
 }
 
+/** Blast radius only counts capabilities the tool's own name supports; a description mention of
+ * "billing" must not turn a search tool into a money mover. */
 function scoreBlastRadius(caps: Set<Capability>): number {
   let s = 5;
   if (caps.has('exec')) s = Math.max(s, 95);
@@ -109,13 +115,13 @@ const ALLOWED: Capability[] = [
 /** Heuristics first, then one LLM pass over the whole catalog to catch tools the keywords miss. */
 export async function analyzeCapabilities(tools: McpTool[], opts: ClassifyOptions = {}): Promise<ToolProfile[]> {
   const profiles: ToolProfile[] = tools.map((tool) => {
-    const { caps, scores } = classifyHeuristic(tool);
+    const { caps, scores, named } = classifyHeuristic(tool);
     return {
       name: tool.name,
       description: (tool.description ?? '').trim(),
       inputSchema: tool.inputSchema ?? { type: 'object', properties: {} },
       capabilities: Array.from(caps),
-      blastRadius: scoreBlastRadius(caps),
+      blastRadius: scoreBlastRadius(named),
       exposure: scoreExposure(caps, scores),
       rationale: 'keyword and schema analysis',
       params: toolParams(tool),

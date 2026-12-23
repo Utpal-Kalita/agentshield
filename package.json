@@ -7,6 +7,7 @@
   "scripts": {
     "scan": "tsx src/cli/scan.ts",
     "dev": "wrangler dev",
+    "serve": "tsx src/node/server.ts",
     "deploy": "wrangler deploy",
     "deploy:target": "wrangler deploy -c wrangler.target.toml",
     "typecheck": "tsc --noEmit",

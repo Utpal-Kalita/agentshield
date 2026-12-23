@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: agentshield
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npx tsx src/node/server.ts
+    envVars:
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: DEMO_TARGET_URL
+        sync: false

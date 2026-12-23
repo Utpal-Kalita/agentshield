@@ -3,7 +3,12 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>AgentShield — taint analysis for MCP agents</title>
+<title>AgentShield - taint analysis for MCP agents</title>
+<meta property="og:title" content="AgentShield - find the confused deputy in your agent stack" />
+<meta property="og:description" content="Reads a real MCP server's tools, maps where one tool's output can reach another tool's privilege, and measures it with canaries and a hash-chained transcript." />
+<meta property="og:type" content="website" />
+<meta name="twitter:card" content="summary_large_image" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%236ee7b7'/%3E%3Cpath d='M16 7l7 4v6c0 4-3 7-7 8-4-1-7-4-7-8v-6z' fill='%23081014'/%3E%3C/svg%3E" />
 <meta name="description" content="AgentShield finds cross-tool data-flow and confused-deputy paths in MCP servers before you deploy them." />
 <link rel="stylesheet" href="/styles.css" />
 </head>
@@ -96,6 +101,7 @@
       <ol id="stages"></ol>
     </div>
     <div id="error" class="error hidden"></div>
+    <div id="actions" class="hidden" style="margin-top:14px"><button class="btn ghost" id="download-btn" type="button">Download this report (JSON)</button></div>
     <div id="report" class="report hidden"></div>
   </section>
 </main>

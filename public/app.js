@@ -157,6 +157,7 @@ function renderReport(r) {
     ${r.notes && r.notes.length ? `<ul class="notes">${r.notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}
   `;
   reportEl.classList.remove('hidden');
+  document.querySelector('#actions').classList.remove('hidden');
   reportEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
@@ -292,6 +293,15 @@ document.querySelector('#example-btn').addEventListener('click', async () => {
     errorEl.textContent = `could not load the example report: ${err.message}`;
     errorEl.classList.remove('hidden');
   }
+});
+
+document.querySelector('#download-btn').addEventListener('click', () => {
+  if (!latest) return;
+  const blob = new Blob([JSON.stringify(latest, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `agentshield-${latest.target?.serverName ?? 'scan'}-${Date.now()}.json`;
+  a.click();
 });
 
 loadTargets();

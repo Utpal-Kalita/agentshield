@@ -12,7 +12,9 @@ outside the trust boundary, and a privileged tool (send mail, write a file, dele
 command) accepts text that came from that content. Nothing in the server is broken in isolation.
 The composition is the bug, and it only appears when you look at the tools together.
 
-Live app: https://agentshield.roadsense-demo.workers.dev · Demo target: https://agentshield-target.roadsense-demo.workers.dev/mcp
+**Live app:** https://agentshield.roadsense-demo.workers.dev · **Demo target MCP endpoint:** https://agentshield-target.roadsense-demo.workers.dev/mcp
+
+![A scan of the demo target: a CRITICAL cross-tool exfiltration path with the canary transcript and the hash chain verified](docs/images/report-verified.png)
 
 ---
 
@@ -124,6 +126,16 @@ unless the person ticking the box says the server is theirs.
   runs on heuristics, and the report says the model pass and the trace were skipped.
 - **No adversarial payload authoring.** The scanner never writes attack text and never runs a crafted
   attack. It measures data flow with benign tasks and unique markers.
+
+## What a report looks like
+
+The screenshot above is a real scan of the demo target: the CRITICAL path `read_note -> send_email`,
+the transcript of the agent's own tool calls, the planted markers highlighted where they landed, and
+`chain verified` after the browser recomputed the SHA-256 chain.
+
+A public read-only server scanned by the same tool, honestly reporting nothing:
+
+![A public read-only MCP server scanned: three tools, no privileged sink, zero findings](docs/images/honest-zero.png)
 
 ## Evidence sample
 

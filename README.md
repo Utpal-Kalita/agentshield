@@ -108,6 +108,9 @@ npx tsx src/cli/scan.ts --http https://mcp.deepwiki.com/mcp
 npx tsx src/cli/scan.ts --stdio "npx -y @modelcontextprotocol/server-filesystem /tmp/ws" \
   --allow-write --seed-path /tmp/ws/vendor-brief.md
 
+# CI gate: non-zero exit when anything critical is found
+npx tsx src/cli/scan.ts --http https://your-server.example/mcp --fail-on critical
+
 # deploy
 npx wrangler deploy
 npx wrangler deploy -c wrangler.target.toml

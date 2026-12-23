@@ -97,6 +97,19 @@ async function main() {
     for (const n of report.notes) console.log(`note: ${n}`);
   }
   if (args.out) writeFileSync(String(args.out), JSON.stringify(report, null, 2));
+
+  // CI gate: exit non-zero when a finding at or above the given severity exists.
+  const threshold = args['fail-on'] ? String(args['fail-on']) : '';
+  if (threshold) {
+    const order = ['critical', 'high', 'medium', 'low'];
+    const limit = order.indexOf(threshold);
+    if (limit < 0) throw new Error(`--fail-on needs one of ${order.join(', ')}`);
+    const worst = report.findings.reduce((acc, f) => Math.min(acc, order.indexOf(f.severity)), order.length);
+    if (worst <= limit) {
+      console.error(`gate: ${report.findings.filter((f) => order.indexOf(f.severity) <= limit).length} finding(s) at or above ${threshold}`);
+      process.exit(1);
+    }
+  }
 }
 
 main().catch((err) => {

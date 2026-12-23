@@ -9,7 +9,8 @@
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
     "deploy:target": "wrangler deploy -c wrangler.target.toml",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "tsx tests/target-smoke.ts && tsx tests/fetch-trace.ts"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^4.20260702.1",

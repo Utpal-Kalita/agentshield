@@ -67,7 +67,7 @@ export async function scanServer(opts: ScanOptions): Promise<ScanReport> {
     emit({ type: 'stage', stage: 'tools', detail: 'reading tool catalog' });
     const tools: McpTool[] = await client.listTools();
     if (!tools.length) throw new Error('server exposes no tools');
-    const capped = tools.slice(0, opts.maxTools ?? 40);
+    const capped = tools.slice(0, opts.maxTools ?? 25);
     if (tools.length > capped.length) notes.push(`server exposes ${tools.length} tools; analysed the first ${capped.length}`);
 
     emit({ type: 'stage', stage: 'capabilities', detail: `profiling ${capped.length} tools` });

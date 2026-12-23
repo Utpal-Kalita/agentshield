@@ -52,7 +52,7 @@ export default {
     const url = new URL(request.url);
 
     if (url.pathname === '/api/health') {
-      return json({ ok: true, model: !!env.GEMINI_API_KEY, version: '0.1.0' });
+      return json({ ok: true, model: !!env.GEMINI_API_KEY, version: '0.1.0', traces: !!env.GEMINI_API_KEY });
     }
 
     if (url.pathname === '/api/targets') {
@@ -87,7 +87,6 @@ export default {
     if (url.pathname === '/api/scan' && request.method === 'POST') {
       const ip = request.headers.get('cf-connecting-ip') ?? 'unknown';
       if (rateLimited(ip)) return json({ error: 'rate limit: 12 scans per hour per client' }, 429);
-      if (!env.GEMINI_API_KEY) return json({ error: 'scanner has no model key configured' }, 503);
 
       let body: any = {};
       try {
@@ -102,7 +101,9 @@ export default {
       if (rawUrl.length > 500) return json({ error: 'URL too long' }, 400);
 
       const target: ScanTarget = { kind: 'http', label: rawUrl, url: rawUrl };
-      const llm = new Llm({ apiKey: env.GEMINI_API_KEY, maxCalls: 16 });
+      const llm = env.GEMINI_API_KEY ? new Llm({ apiKey: env.GEMINI_API_KEY, maxCalls: 16 }) : undefined;
+      const notes: string[] = [];
+      if (!llm) notes.push('this deployment has no model key: the scan ran on heuristics only, with no capability model pass and no canary trace');
 
       const stream = new ReadableStream({
         async start(controller) {
@@ -120,7 +121,7 @@ export default {
               allowWrite,
               traceEdges,
               canaryUrlBase: url.origin,
-              notes: [],
+              notes,
               onEvent: (e) => send(e),
             });
             send({ type: 'summary', summary: summarize(report), at: Date.now() });

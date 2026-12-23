@@ -137,7 +137,9 @@ function renderReport(r) {
   const counts = {};
   for (const f of r.findings) counts[f.severity] = (counts[f.severity] ?? 0) + 1;
   const worst = SEV_ORDER.find((s) => counts[s]) ?? 'low';
-  const risk = Math.min(100, (counts.critical ? 60 : counts.high ? 40 : counts.medium ? 20 : 8) + Math.min(30, r.findings.length * 5));
+  const risk = r.findings.length === 0
+    ? 0
+    : Math.min(100, (counts.critical ? 60 : counts.high ? 40 : counts.medium ? 20 : 8) + Math.min(30, r.findings.length * 5));
 
   const flowed = r.traces.filter((t) => t.verdict === 'flow_observed').length;
   reportEl.innerHTML = `

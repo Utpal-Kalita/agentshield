@@ -1,0 +1,14 @@
+import { chromium } from 'playwright';
+const browser = await chromium.launch();
+const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+await page.goto('https://agentshield.roadsense-demo.workers.dev/', { waitUntil: 'networkidle' });
+await page.click('a[href="#scan"]');
+await page.waitForTimeout(700);
+await page.fill('#url', 'https://mcp.deepwiki.com/mcp');
+await page.click('#run');
+await page.waitForSelector('.score-card', { timeout: 120000 });
+await page.waitForTimeout(1500);
+await page.screenshot({ path: 'shots/submission/08-honest-zero.png' });
+const score = await page.$eval('.score', (el) => el.textContent.trim());
+console.log('honest zero score:', score);
+await browser.close();

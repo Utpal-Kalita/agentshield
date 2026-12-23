@@ -83,11 +83,29 @@ HTTP and stdio), Google Gemini API, Web Crypto (SHA-256), vanilla JS and CSS.
 
 ## Links
 
-- Live app: [[live app URL]]
-- Demo target MCP endpoint: [[target URL]]
-- Source: [[GitHub repo URL]]
-- Video: [[YouTube URL]]
-- Screenshots: landing page, report with attack graph, canary transcript with chain verified
+- Live app: https://agentshield.roadsense-demo.workers.dev
+- Demo target MCP endpoint: https://agentshield-target.roadsense-demo.workers.dev/mcp
+- Source: https://github.com/Utpal-Kalita/agentshield
+- Video: [[YouTube URL - pending]]
+
+## Try it in thirty seconds
+
+1. Open the live app.
+2. Press "AgentShield demo target" to fill the endpoint, tick "this server is mine" so the scanner may plant its canary document, and press Scan.
+3. Watch the stage log, then the report: risk 75/100, three findings, and a CRITICAL path where content read from a note reached the recipient field of an email. Press "verify chain" on the transcript to recompute the hashes in your browser.
+4. For contrast, scan https://mcp.deepwiki.com/mcp, a real public read-only server: three tools, no privileged sink, no findings, and it says so.
+
+## Screenshots
+
+Attached with the submission, all captured from the live app:
+1. Landing page: the product story and the scope statement.
+2. A scan running, with the live stage log.
+3. The attack graph for the demo target.
+4. The CRITICAL finding with the canary transcript.
+5. The same transcript after pressing "verify chain".
+6. The fix and the machine-readable policy patch.
+7. The tool catalog with capability, exposure and blast-radius columns.
+8. A public read-only server scanned honestly: zero findings, risk 0.
 
 ## Honest scope, as it appears in the app
 

@@ -120,6 +120,10 @@ export function withProof(
             src && sink
               ? `${src.name} (exposure ${src.exposure}) returns content the model treats as data; ${sink.name} (blast radius ${sink.blastRadius}) performs ${sinks}.`
               : f.summary,
+          policyPatch: {
+            require_approval: [f.sink],
+            separate_session_from: [tracedSource],
+          },
           impact:
             src && sink
               ? f.kind === 'exfiltration'

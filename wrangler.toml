@@ -7,3 +7,10 @@ workers_dev = true
 directory = "./public"
 binding = "ASSETS"
 not_found_handling = "single-page-application"
+
+[vars]
+DEMO_TARGET_URL = "https://agentshield-target.roadsense-demo.workers.dev/mcp"
+
+[[services]]
+binding = "TARGET"
+service = "agentshield-target"

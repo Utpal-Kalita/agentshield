@@ -1,0 +1,25 @@
+import { chromium } from 'playwright';
+const base = 'https://agentshield.roadsense-demo.workers.dev';
+const target = 'https://agentshield-target.roadsense-demo.workers.dev/mcp';
+const browser = await chromium.launch();
+const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+const errors = [];
+page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+page.on('pageerror', (e) => errors.push(String(e)));
+await page.goto(base, { waitUntil: 'networkidle' });
+await page.screenshot({ path: 'shots/live-landing.png', fullPage: true });
+await page.fill('#url', target);
+await page.check('#allow-write');
+await page.click('#run');
+await page.waitForSelector('.finding', { timeout: 120000 });
+await page.waitForTimeout(1500);
+await page.screenshot({ path: 'shots/live-report.png' });
+const score = await page.$eval('.score', (el) => el.textContent.trim()).catch(() => 'n/a');
+const findings = await page.$$eval('.finding h3', (els) => els.map((e) => e.textContent.trim()));
+const trace = await page.$eval('.trace header', (el) => el.textContent.trim()).catch(() => 'no trace');
+const btn = await page.$('[data-verify]');
+let verified = 'n/a';
+if (btn) { await btn.click(); await page.waitForTimeout(1500); verified = (await btn.textContent()).trim(); }
+await page.screenshot({ path: 'shots/live-report-verified.png' });
+console.log(JSON.stringify({ score, findings, trace: trace.slice(0, 120), verified, errors }, null, 2));
+await browser.close();

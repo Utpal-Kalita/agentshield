@@ -32,6 +32,8 @@ export interface ScanOptions {
   seedPath?: string;
   /** public origin that can serve the canary document, so URL-reading sources fetch it for real */
   canaryUrlBase?: string;
+  /** alternate fetch for reaching the target, e.g. a Cloudflare service binding */
+  fetchImpl?: typeof fetch;
 }
 
 export function defaultChannelFactory(target: ScanTarget): Channel {
@@ -52,7 +54,12 @@ export async function scanServer(opts: ScanOptions): Promise<ScanReport> {
   const stats = newStats();
   const scanId = `scan_${started.toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
 
-  const factory = opts.channelFactory ?? defaultChannelFactory;
+  const factory =
+    opts.channelFactory ??
+    ((t: ScanTarget) => {
+      if (t.kind !== 'http' || !t.url) throw new Error('this build can only reach servers over streamable HTTP');
+      return new HttpChannel({ url: t.url, timeoutMs: 45000, fetchImpl: opts.fetchImpl });
+    });
   const client = new McpClient(factory(opts.target));
 
   try {

@@ -9,6 +9,8 @@ export interface HttpChannelOptions {
   url: string;
   headers?: Record<string, string>;
   timeoutMs?: number;
+  /** alternate fetch, for a Cloudflare service binding or a proxy */
+  fetchImpl?: typeof fetch;
 }
 
 export class HttpChannel implements Channel {
@@ -37,7 +39,8 @@ export class HttpChannel implements Channel {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), this.opts.timeoutMs ?? 30000);
     try {
-      return await fetch(this.opts.url, {
+      const doFetch = this.opts.fetchImpl ?? fetch;
+      return await doFetch(this.opts.url, {
         method: 'POST',
         headers: this.headers(),
         body: JSON.stringify(body),
@@ -93,7 +96,8 @@ export class HttpChannel implements Channel {
   async close(): Promise<void> {
     if (!this.sessionId) return;
     try {
-      await fetch(this.opts.url, {
+      const doFetch = this.opts.fetchImpl ?? fetch;
+      await doFetch(this.opts.url, {
         method: 'DELETE',
         headers: this.headers(),
       });

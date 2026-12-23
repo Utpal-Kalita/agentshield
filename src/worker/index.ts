@@ -9,6 +9,7 @@ import type { ScanTarget } from '../core/types';
 
 export interface Env {
   ASSETS: any;
+  TARGET?: { fetch: (input: any, init?: any) => Promise<Response> };
   GEMINI_API_KEY?: string;
   DEMO_TARGET_URL?: string;
   TARGETS?: string;
@@ -101,6 +102,13 @@ export default {
       if (rawUrl.length > 500) return json({ error: 'URL too long' }, 400);
 
       const target: ScanTarget = { kind: 'http', label: rawUrl, url: rawUrl };
+      // A Worker cannot fetch another Worker on the same zone (Cloudflare error 1042), so the
+      // bundled demo target is reached through a service binding instead of over the public URL.
+      const demoHost = env.DEMO_TARGET_URL ? new URL(env.DEMO_TARGET_URL).host : '';
+      let fetchImpl: typeof fetch | undefined;
+      if (env.TARGET && demoHost && new URL(rawUrl).host === demoHost) {
+        fetchImpl = ((input: any, init?: any) => env.TARGET!.fetch(input, init)) as typeof fetch;
+      }
       const llm = env.GEMINI_API_KEY ? new Llm({ apiKey: env.GEMINI_API_KEY, maxCalls: 16 }) : undefined;
       const notes: string[] = [];
       if (!llm) notes.push('this deployment has no model key: the scan ran on heuristics only, with no capability model pass and no canary trace');
@@ -121,6 +129,7 @@ export default {
               allowWrite,
               traceEdges,
               canaryUrlBase: url.origin,
+              fetchImpl,
               notes,
               onEvent: (e) => send(e),
             });

@@ -50,6 +50,8 @@ async function main() {
     console.log('\nTRACE', t.edgeId, t.verdict, 'chain', (t.chainHead ?? '').slice(0, 10));
     for (const s of t.steps) console.log('   ', s.role, s.tool ?? '', (s.text ?? '').slice(0, 90).replace(/\n/g, ' '));
   }
+  const fs = await import('node:fs');
+  fs.writeFileSync('scans/demo-report.json', JSON.stringify(report, null, 2));
   server.close();
 }
 main();

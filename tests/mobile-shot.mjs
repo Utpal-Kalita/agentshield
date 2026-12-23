@@ -1,0 +1,11 @@
+import { chromium } from 'playwright';
+const browser = await chromium.launch();
+const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+await page.goto('https://agentshield.roadsense-demo.workers.dev/', { waitUntil: 'networkidle' });
+await page.screenshot({ path: 'shots/mobile-landing.png' });
+await page.click('#example-btn');
+await page.waitForSelector('.finding', { timeout: 15000 });
+await page.waitForTimeout(800);
+await page.screenshot({ path: 'shots/mobile-report.png' });
+console.log('ok');
+await browser.close();

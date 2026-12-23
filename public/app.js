@@ -193,7 +193,7 @@ function traceHtml(t) {
     })
     .join('');
   return `<div class="trace">
-    <header><span>${label}</span><span>chain head ${esc((t.chainHead ?? '').slice(0, 12))} · ${t.steps.length} entries · mode ${esc(t.mode)}</span></header>
+    <header><span>${label}</span><span>chain head ${esc((t.chainHead ?? '').slice(0, 12))} · ${t.steps.length} entries · mode ${esc(t.mode)} <button class="chip" type="button" data-verify="${esc(t.edgeId)}">verify chain</button></span></header>
     <ol>${rows}</ol>
   </div>`;
 }
@@ -240,5 +240,58 @@ function graphSvg(r) {
     ${labels(sinks, posK, 564, 'start')}
   </svg></div>`;
 }
+
+// --- tamper-evident transcript verification -----------------------------------------------
+function stableStringify(value) {
+  if (value === null || typeof value !== 'object') return JSON.stringify(value);
+  if (Array.isArray(value)) return `[${value.map(stableStringify).join(',')}]`;
+  const keys = Object.keys(value).sort();
+  return `{${keys.map((k) => `${JSON.stringify(k)}:${stableStringify(value[k])}`).join(',')}}`;
+}
+
+async function chainHash(prev, entry) {
+  const data = new TextEncoder().encode(prev + '\u0000' + stableStringify(entry));
+  const digest = await crypto.subtle.digest('SHA-256', data);
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+async function verifyChain(trace) {
+  let prev = '';
+  for (const step of trace.steps) {
+    const { hash, ...rest } = step;
+    const expected = await chainHash(prev, rest);
+    if (expected !== hash) return false;
+    prev = expected;
+  }
+  return prev === trace.chainHead;
+}
+
+let exampleTraces = [];
+
+document.addEventListener('click', async (e) => {
+  const btn = e.target.closest('[data-verify]');
+  if (!btn) return;
+  const id = btn.getAttribute('data-verify');
+  const trace = (latest?.traces ?? []).find((t) => t.edgeId === id) ?? exampleTraces.find((t) => t.edgeId === id);
+  if (!trace) return;
+  btn.disabled = true;
+  btn.textContent = 'verifying...';
+  const ok = await verifyChain(trace);
+  btn.textContent = ok ? 'chain verified' : 'chain BROKEN';
+  btn.style.color = ok ? 'var(--accent)' : 'var(--crit)';
+});
+
+document.querySelector('#example-btn').addEventListener('click', async () => {
+  try {
+    const res = await fetch('/example-report.json');
+    const report = await res.json();
+    latest = report;
+    exampleTraces = report.traces ?? [];
+    renderReport(report);
+  } catch (err) {
+    errorEl.textContent = `could not load the example report: ${err.message}`;
+    errorEl.classList.remove('hidden');
+  }
+});
 
 loadTargets();

@@ -97,6 +97,8 @@ HTTP, and the deployed app scans any MCP endpoint a visitor supplies, live, over
 
 ```bash
 npm install
+npm run test:unit                    # 13 deterministic checks, no network, no model calls
+npm test                             # adds the two live tests (need GEMINI_API_KEY)
 export GEMINI_API_KEY=...            # free tier; without it the scan runs heuristics-only and says so
 
 # a real public server

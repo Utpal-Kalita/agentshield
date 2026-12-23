@@ -11,7 +11,8 @@
     "deploy": "wrangler deploy",
     "deploy:target": "wrangler deploy -c wrangler.target.toml",
     "typecheck": "tsc --noEmit",
-    "test": "tsx tests/target-smoke.ts && tsx tests/fetch-trace.ts"
+    "test": "tsx tests/unit.ts && tsx tests/target-smoke.ts && tsx tests/fetch-trace.ts",
+    "test:unit": "tsx tests/unit.ts"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^4.20260702.1",

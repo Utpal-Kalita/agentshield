@@ -120,7 +120,7 @@ export async function scanServer(opts: ScanOptions): Promise<ScanReport> {
       }
     }
 
-    const findings = withProof(buildFindings([...dedupeEdges(edges, 8), ...descEdges], profiles), traces);
+    const findings = withProof(buildFindings([...dedupeEdges(edges, 8), ...descEdges], profiles), traces, profiles);
     stats.toolCalls = 1 + (tools.length ? 1 : 0);
     stats.llmCalls = opts.llm?.callCount ?? 0;
     stats.llmModels = opts.llm?.usedModels ?? [];

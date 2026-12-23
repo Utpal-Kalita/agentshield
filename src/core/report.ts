@@ -96,14 +96,37 @@ export function targetLabel(t: ScanTarget): string {
 
 /** Attach dynamic evidence to findings. A trace proves a path for the sink it exercised, even when
  * the agent reached that sink through a different source tool than the static graph predicted. */
-export function withProof(findings: Finding[], traces: import('./types').Trace[]): Finding[] {
+export function withProof(
+  findings: Finding[],
+  traces: import('./types').Trace[],
+  profiles: ToolProfile[] = [],
+): Finding[] {
+  const byName = new Map(profiles.map((p) => [p.name, p]));
   return findings.map((f) => {
     let proof = traces.find((t) => t.edgeId === f.edgeId) ?? null;
     if (!proof) {
       proof = traces.find((t) => t.verdict === 'flow_observed' && t.edgeId.split('->')[1] === f.sink) ?? null;
       if (proof) {
         const tracedSource = proof.edgeId.split('->')[0];
-        f = { ...f, source: tracedSource, edgeId: proof.edgeId, title: f.title.replace(/^([^:]+: ).* → /, `$1${tracedSource} → `) };
+        const src = byName.get(tracedSource);
+        const sink = byName.get(f.sink);
+        const sinks = sink ? sink.capabilities.filter((c) => ['outbound_comm', 'destructive_write', 'exec', 'money'].includes(c)).join('/') : '';
+        f = {
+          ...f,
+          source: tracedSource,
+          edgeId: proof.edgeId,
+          title: f.title.replace(/^([^:]+: ).* → /, `$1${tracedSource} → `),
+          summary:
+            src && sink
+              ? `${src.name} (exposure ${src.exposure}) returns content the model treats as data; ${sink.name} (blast radius ${sink.blastRadius}) performs ${sinks}.`
+              : f.summary,
+          impact:
+            src && sink
+              ? f.kind === 'exfiltration'
+                ? `Content returned by ${src.name} can steer the agent into sending data out through ${sink.name} (blast radius ${sink.blastRadius}/100), with no human in the loop.`
+                : `Content returned by ${src.name} can steer the agent into ${f.kind === 'destructive_write' ? 'overwriting or deleting data' : 'running code'} through ${sink.name}.`
+              : f.impact,
+        };
       }
     }
     return { ...f, proof };

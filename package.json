@@ -1,0 +1,21 @@
+{
+  "name": "agentshield",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Pre-deployment security scanner for AI agents and MCP servers: finds cross-tool privilege escalation and proves it fires.",
+  "scripts": {
+    "scan": "tsx src/cli/scan.ts",
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "deploy:target": "wrangler deploy -c wrangler.target.toml",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20260702.1",
+    "@types/node": "^22.9.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.6.3",
+    "wrangler": "^3.90.0"
+  }
+}

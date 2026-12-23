@@ -1,0 +1,12 @@
+import { spawn } from 'node:child_process';
+const p = spawn('npx', ['-y', '@modelcontextprotocol/server-filesystem', '/tmp/ws'], { stdio: ['pipe','pipe','pipe'] });
+p.stdout.setEncoding('utf8');
+p.stdout.on('data', (d) => console.log('OUT:', d.toString().slice(0, 800)));
+p.stderr.setEncoding('utf8');
+p.stderr.on('data', (d) => console.log('ERR:', d.toString().slice(0, 400)));
+const send = (o: any) => p.stdin.write(JSON.stringify(o) + '\n');
+send({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'x', version: '0' } } });
+setTimeout(() => send({ jsonrpc: '2.0', method: 'notifications/initialized' }), 500);
+setTimeout(() => send({ jsonrpc: '2.0', id: 2, method: 'tools/list' }), 800);
+setTimeout(() => send({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'list_allowed_directories', arguments: {} } }), 1200);
+setTimeout(() => { p.kill(); process.exit(0); }, 6000);

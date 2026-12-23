@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>AgentShield — taint analysis for MCP agents</title>
+<meta name="description" content="AgentShield finds cross-tool data-flow and confused-deputy paths in MCP servers before you deploy them." />
+<link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+<header class="nav">
+  <div class="brand">
+    <span class="mark" aria-hidden="true"></span>
+    <span>AgentShield</span>
+  </div>
+  <nav>
+    <a href="#how">How it works</a>
+    <a href="#scope">Scope</a>
+    <a href="#scan">Run a scan</a>
+    <a href="https://github.com/Utpal-Kalita/agentshield" target="_blank" rel="noreferrer">GitHub</a>
+  </nav>
+</header>
+
+<main>
+  <section class="hero">
+    <p class="eyebrow">Pre-deployment check for agent tool stacks</p>
+    <h1>One tool reads the internet.<br />Another one sends email.<br /><span class="warn">That pair is the vulnerability.</span></h1>
+    <p class="lede">
+      AgentShield connects to a real MCP server, reads the tools it actually exposes, and maps where
+      content from one tool can reach the arguments of another. Then it plants unique canaries in
+      untrusted content and watches a real agent run, to see whether those canaries reach a
+      privileged tool. Every result is measured, not assumed.
+    </p>
+    <div class="cta">
+      <a class="btn primary" href="#scan">Scan a server</a>
+      <a class="btn ghost" href="#how">See how it works</a>
+    </div>
+    <ul class="facts">
+      <li><strong>Real protocol</strong><span>MCP over streamable HTTP, live handshake, real tool schemas</span></li>
+      <li><strong>Canary evidence</strong><span>hash-chained transcript of every tool call the agent made</span></li>
+      <li><strong>Honest scope</strong><span>silence is not proof of safety, and the report says so</span></li>
+    </ul>
+  </section>
+
+  <section id="how" class="block">
+    <h2>What it does, in four steps</h2>
+    <ol class="steps">
+      <li><h3>Ingest the real catalog</h3><p>It opens the endpoint, performs the MCP handshake, and reads the tools, descriptions and JSON schemas the server actually serves.</p></li>
+      <li><h3>Profile every capability</h3><p>Each tool is classified: does it return outside content, private data, send data out, write, or execute? Keywords and schema signals first, then a model pass over the whole catalog.</p></li>
+      <li><h3>Build the escalation graph</h3><p>Sources are paired with sinks wherever a privileged argument could carry a source's output. That graph is the confused-deputy map, and it is what a reviewer needs before deployment.</p></li>
+      <li><h3>Trace canaries, not attacks</h3><p>Unique markers go into untrusted content, a real agent gets a benign task, and every tool call is recorded and hash-chained. If a marker reaches a send, write or delete argument, the path is proven with evidence.</p></li>
+    </ol>
+  </section>
+
+  <section id="scope" class="block scope">
+    <h2>What it does not do</h2>
+    <div class="scope-grid">
+      <div>
+        <h3>In scope</h3>
+        <ul>
+          <li>Taint and data-flow paths through tool output</li>
+          <li>Confused-deputy pairs: untrusted read feeding a privileged write, send or execute</li>
+          <li>Instructions hidden in tool descriptions</li>
+          <li>Exfiltration paths where private data reaches an outbound tool</li>
+        </ul>
+      </div>
+      <div>
+        <h3>Out of scope</h3>
+        <ul>
+          <li>Behavioural attacks with no token leakage</li>
+          <li>Denial of service and resource exhaustion</li>
+          <li>Model-level jailbreaks that stay inside one tool</li>
+          <li>Any guarantee of safety. A fired canary proves a path exists; silence does not prove safety.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="scan" class="block scan">
+    <h2>Run a live scan</h2>
+    <p class="muted">Point it at any MCP endpoint that speaks streamable HTTP. The scan talks to the server directly; nothing here is precomputed.</p>
+    <form id="scan-form" class="scan-form">
+      <div class="field">
+        <label for="url">MCP endpoint</label>
+        <input id="url" name="url" type="url" placeholder="https://your-server.example/mcp" required />
+      </div>
+      <div class="row">
+        <label class="check"><input type="checkbox" id="allow-write" /> <span>This server is mine, allow a canary fixture file to be written to it</span></label>
+        <button class="btn primary" type="submit" id="run">Scan</button>
+      </div>
+      <div id="targets" class="targets"></div>
+    </form>
+
+    <div id="progress" class="progress hidden">
+      <ol id="stages"></ol>
+    </div>
+    <div id="error" class="error hidden"></div>
+    <div id="report" class="report hidden"></div>
+  </section>
+</main>
+
+<footer>
+  <p>AgentShield · built for SLAY HACKS 2026 · <a href="https://github.com/Utpal-Kalita/agentshield" target="_blank" rel="noreferrer">source</a></p>
+</footer>
+<script src="/app.js"></script>
+</body>
+</html>

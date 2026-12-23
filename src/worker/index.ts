@@ -97,7 +97,7 @@ export default {
       }
       const rawUrl = String(body?.url ?? '').trim();
       const allowWrite = !!body?.allowWrite;
-      const traceEdges = Math.max(0, Math.min(3, Number(body?.traceEdges ?? 2)));
+      const traceEdges = Math.max(0, Math.min(2, Number(body?.traceEdges ?? 1)));
       if (!/^https?:\/\//i.test(rawUrl)) return json({ error: 'a http(s) MCP endpoint URL is required' }, 400);
       if (rawUrl.length > 500) return json({ error: 'URL too long' }, 400);
 

@@ -71,7 +71,7 @@ form.addEventListener('submit', async (e) => {
     const res = await fetch('/api/scan', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ url, allowWrite: allowWrite.checked, traceEdges: 2 }),
+      body: JSON.stringify({ url, allowWrite: allowWrite.checked, traceEdges: 1 }),
     });
     if (!res.ok) {
       const err = await res.json().catch(() => ({ error: `HTTP ${res.status}` }));

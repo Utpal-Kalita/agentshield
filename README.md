@@ -14,6 +14,8 @@ The composition is the bug, and it only appears when you look at the tools toget
 
 **Live app:** https://agentshield.roadsense-demo.workers.dev · **Demo target MCP endpoint:** https://agentshield-target.roadsense-demo.workers.dev/mcp
 
+**Demo video (2 min, unlisted):** https://youtu.be/OHwB66mKENA
+
 ![A scan of the demo target: a CRITICAL cross-tool exfiltration path with the canary transcript and the hash chain verified](docs/images/report-verified.png)
 
 ---

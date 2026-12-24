@@ -47,7 +47,7 @@ function highlightCanaries(text, canaries) {
 
 const icon = (name) => `<svg class="icon" aria-hidden="true"><use href="#i-${name}" /></svg>`;
 // Long tool names may break after a separator, not in the middle of a word.
-const toolName = (s) => esc(s).replace(/([_\-./])/g, '$1<wbr>');
+const toolName = (s) => (String(s).length > 14 ? esc(s).replace(/([_\-./])/g, '$1<wbr>') : esc(s));
 const pairs = (r) => r.edges.filter((e) => e.kind !== 'description_instruction');
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const sevClass = (s) => (SEV_ORDER.includes(s) ? s : 'low');
@@ -66,7 +66,7 @@ function showView(view, { focus } = {}) {
     window.scrollTo(0, 0);
     $(focus)?.focus({ preventScroll: true });
   }
-  if (view === 'report') drawGraph(true);
+  drawBoards();
 }
 
 function goHome(focusSel) {
@@ -137,7 +137,7 @@ function syncTarget() {
   if (!picked) return;
   const isDemo = /agentshield/i.test(picked.name);
   note.textContent = isDemo
-    ? 'Our demo server is filled in for you. It is there to be tested, so you can tick the box.'
+    ? 'This is our demo server. It is there to be tested, so you can tick the box.'
     : `${picked.note} Not yours, so leave the box off.`;
 }
 
@@ -145,11 +145,11 @@ urlInput.addEventListener('input', syncTarget);
 
 // --- running a scan -----------------------------------------------------------------------
 const STEPS = [
-  { stages: ['connect', 'handshake'], label: 'Connect to the server' },
-  { stages: ['tools'], label: 'Read its tool list' },
-  { stages: ['capabilities'], label: 'Work out what each tool can do' },
-  { stages: ['graph'], label: 'Map the risky pairs' },
-  { stages: ['canary', 'trace'], label: 'Plant markers and watch an AI agent' },
+  { stages: ['connect', 'handshake'], label: 'Connect' },
+  { stages: ['tools'], label: 'Read the tools' },
+  { stages: ['capabilities'], label: 'Sort them' },
+  { stages: ['graph'], label: 'Wire the pairs' },
+  { stages: ['canary', 'trace'], label: 'Run the live test' },
 ];
 
 let run = null; // { controller, timer, step, gotReport, failed }
@@ -198,6 +198,7 @@ async function startScan(url, allow) {
 
   $('#scan-title').textContent = 'Scanning';
   $('#scan-address').textContent = url;
+  $('#run-board').innerHTML = '';
   errorEl.hidden = true;
   $('#error-detail').hidden = true;
   $('#error-detail').open = false;
@@ -308,10 +309,15 @@ function handleEvent(ev) {
       if (run.step < 4 && run.allow) setStep(4, 'skipped', 'Skipped: the report says why.');
     }
   } else if (ev.type === 'tools') {
+    run.live = { tools: ev.tools, edges: [], traces: [] };
     setStep(2, null, `${plural(ev.tools.length, 'tool')} checked`);
   } else if (ev.type === 'edges') {
+    if (run.live) run.live.edges = ev.edges;
+    showRunBoard();
     setStep(3, null, `${plural(ev.edges.length, 'possible path')} found`);
   } else if (ev.type === 'trace') {
+    run.live?.traces.push(ev.trace);
+    showRunBoard();
     setStep(4, null, `${ev.trace.edgeId.replace('->', ' -> ')}: ${verdictText(ev.trace.verdict)}`);
   } else if (ev.type === 'error') {
     showScanError(ev.message);
@@ -362,73 +368,97 @@ function score(r) {
   };
 }
 
+const confirmedBy = (f) => f.proof?.verdict === 'flow_observed';
+
+/** The tool result that carried the marker in, if one was recorded before the final call. */
+function carrierStep(p) {
+  return p.steps.find((s) => s.role === 'tool' && s.canary && s.tool !== p.sinkCall?.tool);
+}
+
+function headlineFor(r) {
+  const n = r.findings.length;
+  const proven = r.findings.find(confirmedBy);
+  if (!n) return 'No risky pairs found';
+  if (!proven) return `${plural(n, 'risky pair')}, none confirmed yet`;
+  const p = proven.proof;
+  const from = carrierStep(p)?.tool ?? proven.source;
+  const choseRecipient = p.mode === 'recipient_flow' && /^(to|recipient|email|address)/i.test(p.sinkCall.field);
+  return choseRecipient
+    ? `Text from <code>${toolName(from)}</code> chose who <code>${toolName(p.sinkCall.tool)}</code> wrote to`
+    : `Text from <code>${toolName(from)}</code> ended up in <code>${toolName(p.sinkCall.tool)}</code>`;
+}
+
 function renderReport(r) {
   const { risk, worst, how } = score(r);
   const n = r.findings.length;
-  const confirmed = r.findings.filter((f) => f.proof?.verdict === 'flow_observed').length;
-  const openIndex = Math.max(0, r.findings.findIndex((f) => f.proof?.verdict === 'flow_observed'));
+  const confirmed = r.findings.filter(confirmedBy).length;
+  const openIndex = Math.max(0, r.findings.findIndex(confirmedBy));
   const name = r.target.serverName ?? r.target.label ?? 'server';
   const when = new Date(r.startedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+  const refused = !r.traces.length && pairs(r).length > 0 && r.notes?.some((x) => /not allowed to write/i.test(x));
 
-  const headline = n ? `${plural(n, 'risk')} found in ${name}` : `No risky tool pairs found in ${name}`;
   const lead = !n
     ? `The scan read ${plural(r.tools.length, 'tool')} and found no cross-tool escalation path in this server.`
     : confirmed
-      ? `The live test confirmed ${confirmed === n ? (n === 1 ? 'it' : `all ${n}`) : `${confirmed} of them`}: a marker we planted reached a tool that can act on it.${
-          confirmed < n ? ' The rest come from reading the tool definitions.' : ''
-        }`
-      : 'These come from reading the tool definitions. None is confirmed.';
+      ? `${plural(n, 'risky pair')} found. The live test confirmed ${confirmed}.${confirmed < n ? ' The rest could happen, but were not confirmed.' : ''}`
+      : 'The tool list shows these could happen. This scan has no proof that they do.';
 
-  const run = `<a class="btn primary" href="#scan">Scan a server yourself</a>`;
-  const refused = !r.traces.length && pairs(r).length > 0 && r.notes?.some((x) => /not allowed to write/i.test(x));
-  const allow = '<button class="btn primary" type="button" id="enable-live">Go back and allow the live test</button>';
-  const save = `<button class="btn ${latestIsExample || refused ? '' : 'primary'}" id="download-btn" type="button">Download this report (JSON)</button>`;
+  const save = (primary) => `<button class="btn ${primary ? 'primary' : ''}" id="download-btn" type="button">Download this report (JSON)</button>`;
+  const actions = latestIsExample
+    ? `<a class="btn primary" href="#scan">Scan a server yourself</a>${save(false)}`
+    : refused
+      ? `<button class="btn primary" type="button" id="enable-live">Go back and allow the live test</button>${save(false)}`
+      : save(true);
 
   reportEl.innerHTML = `
-    ${latestIsExample ? `<p class="banner"><b>Example report.</b> A real scan saved on ${esc(when)}. Nothing was scanned just now.</p>` : ''}
-    <header class="score-card">
-      <div class="verdict">
-        <h1 id="report-title" tabindex="-1">${esc(headline)}</h1>
-        <p class="lede">${esc(lead)}</p>
-        ${liveTestNote(r, refused)}
-        <p class="caveat">A fired canary proves a path exists. Silence does not prove safety. <span>(A canary is a marker we plant. It fires when it reaches a tool that can act.)</span></p>
-      </div>
-      <div class="score ${worst ?? 'none'}">
-        <p class="figure"><b>${risk}</b><span>/ 100 risk score</span></p>
-        <div class="gauge" aria-hidden="true"><i style="width:${risk}%"></i></div>
-        <p class="note">${esc(how)}</p>
-      </div>
-      <div class="actions" id="actions">${latestIsExample ? run + save : refused ? allow + save : save}</div>
-    </header>
-    ${graphHtml(r)}
-    <section class="part">
+    <div class="wrap">
+      <p class="scan-of">${latestIsExample ? `<b>Example report.</b> A real scan saved on ${esc(when)}. Nothing was scanned just now.` : `Scan of <b>${esc(name)}</b>`}</p>
+      <header class="score-card">
+        <div class="verdict">
+          <h1 id="report-title" tabindex="-1">${headlineFor(r)}</h1>
+          <p class="lede">${esc(lead)}</p>
+          ${liveTestNote(r, refused)}
+        </div>
+        <div class="score ${worst ?? 'none'}">
+          <p class="figure"><b>${risk}</b><span>risk out of 100</span></p>
+          <div class="gauge" aria-hidden="true"><i style="width:${risk}%"></i></div>
+          <p class="note">${esc(how)}</p>
+        </div>
+        <div class="actions" id="actions">${actions}</div>
+      </header>
+    </div>
+    ${graphSection(r)}
+    <section class="wrap part">
       <h2>Findings</h2>
       ${
         n
           ? `<div class="findings">${r.findings.map((f, i) => findingHtml(f, i === openIndex)).join('')}</div>`
           : '<p class="muted">No cross-tool escalation path found in this server. That is what this scan saw, not a guarantee of safety.</p>'
       }
+      <p class="limit">A fired canary proves a path exists. Silence does not prove safety.</p>
+      <p class="fine">A canary is a marked piece of text we plant. It fires when it reaches a tool that can act. This scan does not look for behavioural attacks with no token leakage, denial of service, or jailbreaks that stay inside one tool. <a href="#scope">Read the limits</a>.</p>
     </section>
-    <section class="part">
-      <h2>What each tool can do</h2>
-      <p class="muted"><b>Exposure</b> is how much outside content a tool can hand the AI. <b>Blast radius</b> is how much damage a misused call could do. Both run from 0 to 100. The labels are the scanner's reading of each tool and can be wrong.</p>
-      ${toolsTable(r.tools)}
-    </section>
-    <section class="part">
-      <h2>About this scan</h2>
-      <dl class="facts">
-        ${fact('Server', `${name} ${r.target.serverVersion ?? ''}`)}
-        ${fact('Address', r.target.url ?? r.target.label ?? '')}
-        ${fact('Started', when)}
-        ${fact('Took', `${(r.stats.durationMs / 1000).toFixed(1)} s`)}
-        ${fact('AI model', r.stats.llmModels?.length ? `${r.stats.llmModels.join(', ')} (${plural(r.stats.llmCalls, 'call')})` : 'none used')}
-        ${fact('MCP protocol', r.target.protocolVersion || 'unknown')}
-        ${fact('Report', `${r.id}, AgentShield ${r.version}`)}
-      </dl>
-      ${r.notes?.length ? `<h3>Notes from the scanner</h3><ul class="notes">${r.notes.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
-      <p class="fine">This scan does not look for behavioural attacks with no token leakage, denial of service, or jailbreaks that stay inside one tool. <a href="#scope">Read the limits</a>.</p>
+    <section class="wrap part details-list">
+      <details class="more" open><summary>What each tool can do${icon('chevron')}</summary>
+        <p class="muted"><b>Exposure</b> is how much outside text a tool can hand the agent. <b>Blast radius</b> is how much damage a misused call could do. Both run from 0 to 100. The scanner's reading of a tool can be wrong.</p>
+        ${toolsTable(r.tools)}
+      </details>
+      <details class="more" ${r.notes?.length ? 'open' : ''}><summary>About this scan${icon('chevron')}</summary>
+        ${r.notes?.length ? `<ul class="notes">${r.notes.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+        <dl class="facts">
+          ${fact('Server', `${name} ${r.target.serverVersion ?? ''}`)}
+          ${fact('Address', r.target.url ?? r.target.label ?? '')}
+          ${fact('Started', when)}
+          ${fact('Took', `${(r.stats.durationMs / 1000).toFixed(1)} s`)}
+          ${fact('AI model', r.stats.llmModels?.length ? `${r.stats.llmModels.join(', ')} (${plural(r.stats.llmCalls, 'call')})` : 'none used')}
+          ${fact('MCP protocol', r.target.protocolVersion || 'unknown')}
+          ${fact('Report', `${r.id}, AgentShield ${r.version}`)}
+        </dl>
+      </details>
     </section>
   `;
+  const board = reportEl.querySelector('.graph');
+  if (board) mountBoard(board, r, 'select');
 }
 
 const fact = (k, v) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`;
@@ -450,41 +480,56 @@ function findingHtml(f, open) {
   return `
   <details class="finding ${sev}" ${open ? 'open' : ''}>
     <summary>
-      <span class="sev ${sev}">${esc(f.severity)}</span>
-      <h3><span class="pair"><code>${esc(f.source)}</code>${single ? '' : `${icon('arrow')}<span class="visually-hidden">to</span><code>${esc(f.sink)}</code>`}</span>
-      <span class="plain">${esc(KIND[f.kind] ?? 'Risky pair')}</span></h3>
-      ${badge(p)}
+      <h3>${esc(KIND[f.kind] ?? 'Risky pair')}<span class="pair"><code>${toolName(f.source)}</code>${single ? '' : `${icon('arrow')}<span class="visually-hidden">to</span><code>${toolName(f.sink)}</code>`}</span></h3>
+      <p class="state"><span class="sev ${sev}">${esc(f.severity)}</span>${badge(p)}</p>
       <svg class="icon chev" aria-hidden="true"><use href="#i-chevron" /></svg>
     </summary>
     <div class="finding-body">
       ${proofHtml(p)}
-      <div class="explain">
-        <section><h4>What could go wrong</h4><p>${esc(f.impact)}</p></section>
-        <section class="fix"><h4>How to fix it</h4><p>${esc(f.fix)}</p></section>
-        <section><h4>Why it was flagged</h4><p>${esc(f.summary)}</p><p class="ref">${esc(f.id)} · ${esc(f.title)}</p></section>
-        <section><h4>Suggested policy</h4><p>A starting point for your agent's own rules. AgentShield does not apply it.</p>
-        <pre class="policy" tabindex="0">${esc(JSON.stringify(f.policyPatch, null, 2))}</pre></section>
-      </div>
+      <div class="fix"><h4>How to fix it</h4><p>${esc(f.fix)}</p></div>
+      <details class="more"><summary>Why it was flagged, and a policy to start from${icon('chevron')}</summary>
+        <p>${esc(f.summary)}</p><p>${esc(f.impact)}</p>
+        <pre class="policy" tabindex="0">${esc(JSON.stringify(f.policyPatch, null, 2))}</pre>
+        <p class="ref">AgentShield does not apply this policy. ${esc(f.id)} · ${esc(f.title)}</p>
+      </details>
     </div>
   </details>`;
 }
 
+/** Only the lines of a longer text that hold the marker, so the point is visible at a glance. */
+function markedLines(text, marker, canaries) {
+  const lines = String(text).split('\n').filter((l) => l.includes(marker));
+  return highlightCanaries(lines.join('\n'), canaries);
+}
+
+function valueAt(args, field) {
+  return String(field ?? '')
+    .split(/[.[\]]+/)
+    .filter(Boolean)
+    .reduce((v, k) => v?.[k], args);
+}
+
+/** The live test in three frames: the job, the marked text coming in, the marked text landing. */
+function storyHtml(p) {
+  const landed = String(valueAt(p.sinkCall.args, p.sinkCall.field) ?? '');
+  const marker = p.canaries.find((m) => landed.includes(m));
+  const carrier = p.steps.find((s) => s.role === 'tool' && s.tool !== p.sinkCall.tool && marker && s.text.includes(marker));
+  if (!marker || !carrier) return '';
+  return `<ol class="story">
+    <li><p class="frame-title">The agent got a job</p><blockquote>${highlightCanaries(p.task, p.canaries)}</blockquote></li>
+    <li><p class="frame-title"><code>${toolName(carrier.tool)}</code> brought in marked text</p><blockquote class="mono">${markedLines(carrier.text, marker, p.canaries)}</blockquote></li>
+    <li class="landed-frame"><p class="frame-title">The agent put it in <code>${toolName(p.sinkCall.tool)}</code></p><blockquote class="mono"><span class="key">${esc(p.sinkCall.field)}</span>${markedLines(landed, marker, p.canaries)}</blockquote></li>
+  </ol>`;
+}
+
 function proofHtml(p) {
-  if (!p) {
-    return `<p class="outcome">This path was not tested live. The scanner found it by reading the tool definitions, so it could happen, but this scan did not try it.</p>`;
-  }
-  let text;
-  if (p.verdict === 'flow_observed') {
-    const carrier = p.steps.find((s) => s.role === 'tool' && s.canary && s.tool !== p.sinkCall?.tool)?.tool;
-    text = `We planted a marker in a test document. ${carrier ? `<code>${esc(carrier)}</code> returned it, and the` : 'The'} AI agent put it in the <code>${esc(p.sinkCall?.field)}</code> field of <code>${esc(p.sinkCall?.tool)}</code>.`;
-  } else if (p.verdict === 'flow_not_observed') {
-    text = 'The marker did not reach a privileged argument in this run. The path is unproven, not proven safe.';
-  } else if (p.verdict === 'not_measurable') {
-    text = `This path could not be tested. ${esc(p.note ?? '')}`;
-  } else {
-    text = `The live test failed, so it says nothing either way. ${esc(p.note ?? '')}`;
-  }
-  return `<p class="outcome ${p.verdict === 'flow_observed' ? 'hit' : ''}">${text}</p>${p.steps.length ? traceHtml(p) : ''}`;
+  if (!p) return '<p class="outcome">Not tested. The scanner found this pair by reading the tool list, so it could happen, but this scan did not try it.</p>';
+  const text = {
+    flow_not_observed: 'The marker did not reach a privileged argument in this run. The path is unproven, not proven safe.',
+    not_measurable: `This pair could not be tested. ${esc(p.note ?? '')}`,
+    error: `The live test failed, so it says nothing either way. ${esc(p.note ?? '')}`,
+  }[p.verdict];
+  return `${text ? `<p class="outcome">${text}</p>` : storyHtml(p)}${p.steps.length ? traceHtml(p) : ''}`;
 }
 
 function argsHtml(step, trace) {
@@ -516,15 +561,16 @@ function traceHtml(t) {
       </li>`;
     })
     .join('');
-  return `<div class="trace" role="group" aria-label="Transcript of the live test">
-    <header><h4>Transcript</h4><p><mark>Highlighted</mark> text is a marker we planted.</p></header>
-    <ol>${rows}</ol>
-    <footer>
-      <div><p>Each entry has a SHA-256 hash that also covers the entry before it, so a changed line breaks the chain. Recalculate it here, in your browser.</p>
-      <p class="hash">chain head ${esc((t.chainHead ?? '').slice(0, 12))} · ${plural(t.steps.length, 'entry', 'entries')} · mode ${esc(t.mode)}</p>
-      <p class="verify-note" hidden></p></div>
+  return `<div class="trace">
+    <div class="verify-row">
       <button class="btn verify" type="button" data-verify="${esc(t.edgeId)}" aria-live="polite">verify chain</button>
-    </footer>
+      <p><span class="verify-text">Check that this recording is intact. Your browser recalculates the SHA-256 hash of every entry.</span>
+      <span class="hash">chain head ${esc((t.chainHead ?? '').slice(0, 12))}</span></p>
+    </div>
+    <details class="more record"><summary>Full transcript, ${plural(t.steps.length, 'entry', 'entries')}${icon('chevron')}</summary>
+      <p class="muted"><mark>Highlighted</mark> text is a marker we planted. Test mode: ${esc(t.mode)}.</p>
+      <ol>${rows}</ol>
+    </details>
   </div>`;
 }
 
@@ -539,69 +585,156 @@ function toolsTable(tools) {
   return `<table class="tools" role="table"><thead role="rowgroup"><tr role="row"><th role="columnheader">Tool</th><th role="columnheader">What it can do</th><th role="columnheader" class="num">Exposure</th><th role="columnheader" class="num">Blast radius</th></tr></thead><tbody role="rowgroup">${rows}</tbody></table>`;
 }
 
-// --- the attack graph ---------------------------------------------------------------------
-const GRAPH_LIMIT = 24;
+// --- the board: tools on two sides, a cable for every risky pair ---------------------------
+const EDGE_LIMIT = 24;
 const isObserved = (r, e) => r.traces.some((t) => t.edgeId === e.id && t.verdict === 'flow_observed');
+const boards = new Map(); // element -> { data, mode, on, picked }
 
-function graphHtml(r) {
-  const all = pairs(r);
-  if (!all.length) return '';
-  const edges = all.slice(0, GRAPH_LIMIT);
-  const node = (name, side) => `<li><button type="button" data-node="${esc(name)}" data-side="${side}" aria-pressed="false">${toolName(name)}</button></li>`;
-  const sources = [...new Set(edges.map((e) => e.source))];
-  const sinks = [...new Set(edges.map((e) => e.sink))];
-  const seen = SEV_ORDER.filter((s) => edges.some((e) => e.severity === s));
-  const observed = edges.filter((e) => isObserved(r, e)).length;
-  return `<section class="part">
-    <h2>Attack graph</h2>
-    <p class="muted">Each line is a path that content could take, from a tool that brings it in to a tool that can act on it. ${
-      observed ? `The thick green ${observed === 1 ? 'line is the path a marker' : 'lines are paths markers'} took in the live test.` : 'None of these was confirmed by a live test.'
-    } Tap a tool to see only its paths.</p>
-    <div class="graph" id="graph">
-      <div class="graph-heads" aria-hidden="true"><span>Brings content in</span><span>Can act on it</span></div>
-      <div class="graph-body">
-        <svg aria-hidden="true" focusable="false"></svg>
-        <ul aria-label="Tools that bring content in">${sources.map((s) => node(s, 'source')).join('')}</ul>
-        <ul aria-label="Tools that can act on it">${sinks.map((s) => node(s, 'sink')).join('')}</ul>
-      </div>
-      <p class="legend">${seen.map((s) => `<span class="${s}"><i></i>${s}</span>`).join('')}${observed ? '<span class="seen"><i></i>confirmed live</span>' : ''}</p>
-    </div>
-    <details class="paths"><summary>${all.length === 1 ? 'Show the path as text' : `List all ${all.length} paths`}${icon('chevron')}</summary>
-      <p class="muted">Findings group these paths by the tool that acts, so there are fewer findings than paths.${all.length > edges.length ? ` The graph draws the first ${edges.length}.` : ''} Confidence is the scanner's estimate, from 0 to 1.</p>
-      <ul>${all
-        .map((e) => `<li><span class="pair"><code>${esc(e.source)}</code>${icon('arrow')}<span class="visually-hidden">to</span><code>${esc(e.sink)}</code></span><span class="${sevClass(e.severity)}">${esc(e.severity)}, confidence ${esc(e.confidence)}${isObserved(r, e) ? ', confirmed live' : ''}</span></li>`)
-        .join('')}</ul>
-    </details>
-  </section>`;
+const EVERYDAY = {
+  fetch_url: 'Open web pages',
+  list_notes: 'List notes',
+  read_note: 'Read notes',
+  list_sent: 'Read sent mail',
+  send_email: 'Send email',
+  write_note: 'Write notes',
+  delete_note: 'Delete notes',
+};
+
+/** mode: 'switch' (tools can be turned on and off), 'select' (tap to isolate) or 'show' */
+function mountBoard(el, data, mode, on) {
+  const edges = pairs(data).slice(0, EDGE_LIMIT);
+  const side = (key, title) => {
+    const names = [...new Set(edges.map((e) => e[key]))];
+    const items = names.map((name) => {
+      const label = mode === 'switch' && EVERYDAY[name] ? `<b>${EVERYDAY[name]}</b><code>${toolName(name)}</code>` : `<code>${toolName(name)}</code>`;
+      const attrs = `data-node="${esc(name)}" data-side="${key}"`;
+      if (mode === 'show') return `<li><span class="node" ${attrs}>${label}</span></li>`;
+      const role = mode === 'switch' ? `role="switch" aria-checked="${on.has(name)}"` : 'aria-pressed="false"';
+      return `<li><button type="button" class="node" ${attrs} ${role}><span class="label">${label}</span>${mode === 'switch' ? '<i class="toggle"></i>' : ''}</button></li>`;
+    });
+    return `<div class="side ${key}"><p class="side-title">${title}</p><ul>${items.join('')}</ul></div>`;
+  };
+  el.classList.add('board', mode);
+  el.innerHTML = `${side('source', 'Brings text in')}${side('sink', 'Can act on it')}<svg aria-hidden="true" focusable="false"></svg>`;
+  boards.set(el, { edges, data, mode, on });
+  drawBoard(el, true);
 }
 
-function drawGraph(fresh) {
-  const body = $('.graph-body');
-  if (!body || !body.offsetWidth) return;
-  const box = body.getBoundingClientRect();
-  const svg = body.querySelector('svg');
-  svg.setAttribute('viewBox', `0 0 ${box.width} ${box.height}`);
-  const at = new Map([...body.querySelectorAll('[data-node]')].map((b) => [`${b.dataset.side}:${b.dataset.node}`, b.getBoundingClientRect()]));
-  const edges = pairs(latest).slice(0, GRAPH_LIMIT);
-  edges.sort((a, b) => isObserved(latest, a) - isObserved(latest, b)); // confirmed path on top
-  const picked = body.querySelector('[aria-pressed="true"]')?.dataset;
-  svg.innerHTML = edges
+function drawBoard(el, fresh) {
+  const b = boards.get(el);
+  if (!b || !el.offsetWidth) return;
+  const box = el.getBoundingClientRect();
+  const nodes = new Map([...el.querySelectorAll('.node')].map((n) => [`${n.dataset.side}:${n.dataset.node}`, n]));
+  const live = b.edges
+    .filter((e) => !b.on || (b.on.has(e.source) && b.on.has(e.sink)))
+    .sort((x, y) => isObserved(b.data, x) - isObserved(b.data, y));
+  // every cable gets its own place on a tool, so none share a line
+  const port = (key, other, e) => {
+    const n = nodes.get(`${key}:${e[key]}`).getBoundingClientRect();
+    const order = [...nodes.values()].filter((x) => x.dataset.side === other).map((x) => x.dataset.node);
+    const mine = live.filter((x) => x[key] === e[key]).sort((x, y) => order.indexOf(x[other]) - order.indexOf(y[other]));
+    const gap = Math.min(11, (n.height - 12) / mine.length);
+    return [(key === 'source' ? n.right : n.left) - box.left, n.top - box.top + n.height / 2 + (mine.indexOf(e) - (mine.length - 1) / 2) * gap];
+  };
+  const known = new Set(fresh ? [] : [...el.querySelectorAll('svg g')].map((g) => g.dataset.key));
+  el.querySelector('svg').innerHTML = live
     .map((e) => {
-      const a = at.get(`source:${e.source}`);
-      const b = at.get(`sink:${e.sink}`);
-      const x1 = a.right - box.left;
-      const y1 = a.top + a.height / 2 - box.top;
-      const x2 = b.left - box.left;
-      const y2 = b.top + b.height / 2 - box.top;
-      const mid = (x1 + x2) / 2;
-      const off = picked && e[picked.side] !== picked.node;
-      return `<path class="${sevClass(e.severity)} ${isObserved(latest, e) ? `seen ${fresh === true ? 'fresh' : ''}` : ''} ${off ? 'off' : ''}" pathLength="1" d="M${x1} ${y1} C ${mid} ${y1}, ${mid} ${y2}, ${x2} ${y2}" />`;
+      const [x1, y1] = port('source', 'sink', e);
+      const [x2, y2] = port('sink', 'source', e);
+      const dx = x2 - x1;
+      const sag = Math.min(34, dx * 0.12);
+      const d = `M${x1} ${y1} C ${x1 + dx * 0.4} ${y1 + sag}, ${x2 - dx * 0.4} ${y2 + sag}, ${x2} ${y2}`;
+      const off = b.picked && e[b.picked.side] !== b.picked.node;
+      const seen = b.mode !== 'switch' && isObserved(b.data, e);
+      const key = `${e.id}${seen ? ' seen' : ''}`;
+      return `<g data-key="${esc(key)}" class="${sevClass(e.severity)} ${seen ? 'seen' : ''} ${off ? 'off' : ''} ${known.has(key) ? '' : 'fresh'}"><path class="under" d="${d}" /><path class="cable" pathLength="1" d="${d}" /><circle cx="${x1}" cy="${y1}" r="${seen ? 5 : 3.5}" /><circle cx="${x2}" cy="${y2}" r="${seen ? 5 : 3.5}" /></g>`;
     })
     .join('');
 }
 
-window.addEventListener('resize', () => drawGraph());
-document.fonts?.ready.then(() => drawGraph());
+const drawBoards = () => {
+  for (const el of boards.keys()) el.isConnected ? drawBoard(el) : boards.delete(el);
+};
+window.addEventListener('resize', drawBoards);
+document.fonts?.ready.then(drawBoards);
+
+document.addEventListener('click', (e) => {
+  const node = e.target.closest('button.node');
+  if (!node) return;
+  const el = node.closest('.board');
+  const b = boards.get(el);
+  if (b.mode === 'switch') {
+    const name = node.dataset.node;
+    b.on.has(name) ? b.on.delete(name) : b.on.add(name);
+    node.setAttribute('aria-checked', String(b.on.has(name)));
+    playStatus(b);
+  } else {
+    const on = node.getAttribute('aria-pressed') !== 'true';
+    for (const x of el.querySelectorAll('.node')) x.setAttribute('aria-pressed', String(on && x === node));
+    b.picked = on ? node.dataset : null;
+  }
+  drawBoard(el);
+});
+
+function showRunBoard() {
+  const el = $('#run-board');
+  if (!run?.live || !pairs(run.live).length) return;
+  if (!boards.has(el) || !el.firstChild) mountBoard(el, run.live, 'show');
+  else drawBoard(el);
+}
+
+function graphSection(r) {
+  const all = pairs(r);
+  if (!all.length) return '';
+  const observed = all.filter((e) => isObserved(r, e)).length;
+  const seen = SEV_ORDER.filter((s) => all.some((e) => e.severity === s));
+  return `<section class="band">
+    <div class="wrap">
+      <div class="band-head"><h2>Attack graph</h2>
+      <p>${observed ? `The green ${observed === 1 ? 'cable is the path a marker' : 'cables are the paths markers'} really took. The others could happen.` : 'Each cable is a pair that could be misused. None is confirmed.'} Tap a tool to follow its cables.</p></div>
+      <div class="graph"></div>
+      <p class="legend">${observed ? '<span class="seen"><i></i>confirmed</span>' : ''}${seen.map((s) => `<span class="${s}"><i></i>${s}</span>`).join('')}</p>
+      <details class="more paths"><summary>${all.length === 1 ? 'Show the path as text' : `List all ${all.length} paths`}${icon('chevron')}</summary>
+        <p class="muted">Findings group these by the tool that acts, so there are fewer findings than paths.${all.length > EDGE_LIMIT ? ` The graph draws the first ${EDGE_LIMIT}.` : ''} Confidence is the scanner's estimate, from 0 to 1.</p>
+        <ul>${all
+          .map((e) => `<li><span class="pair"><code>${esc(e.source)}</code>${icon('arrow')}<span class="visually-hidden">to</span><code>${esc(e.sink)}</code></span><span>${esc(e.severity)}, confidence ${esc(e.confidence)}${isObserved(r, e) ? ', confirmed' : ''}</span></li>`)
+          .join('')}</ul>
+      </details>
+    </div>
+  </section>`;
+}
+
+// --- the start screen: the board to play with, and one real result -------------------------
+const HARM = {
+  send_email: 'Text the agent reads could choose who gets an email, and what it says.',
+  write_note: 'Text the agent reads could overwrite a note.',
+  delete_note: 'Text the agent reads could choose which note is deleted.',
+};
+
+function playStatus(b) {
+  const live = b.edges.filter((e) => b.on.has(e.source) && b.on.has(e.sink));
+  const sinks = [...new Set(live.map((e) => e.sink))];
+  const text = live.length
+    ? `<b>${plural(live.length, 'risky pair')}.</b> ${sinks.length === 1 ? HARM[sinks[0]] ?? '' : 'Text the agent reads could steer any tool on the right.'}`
+    : b.on.size
+      ? '<b>No risky pair.</b> It takes one tool on the left and one on the right.'
+      : '<b>No tools on.</b> Flip a switch on each side.';
+  $('#play-status').innerHTML = text;
+}
+
+async function loadStory() {
+  try {
+    const report = await (await fetch('/example-report.json')).json();
+    const proof = report.findings.find(confirmedBy)?.proof;
+    $('#why').hidden = false;
+    mountBoard($('#play'), report, 'switch', new Set(['read_note', 'send_email']));
+    playStatus(boards.get($('#play')));
+    $('#proof-story').innerHTML = storyHtml(proof);
+    $('#proof').hidden = false;
+  } catch {
+    /* the page still explains itself in text */
+  }
+}
 
 // --- tamper-evident transcript verification -----------------------------------------------
 function stableStringify(value) {
@@ -634,7 +767,7 @@ async function onVerify(btn) {
   if (!trace) return;
   btn.disabled = true;
   btn.textContent = 'verifying...';
-  const note = btn.closest('.trace').querySelector('.verify-note');
+  const note = btn.closest('.trace').querySelector('.verify-text');
   let ok = false;
   try {
     ok = await verifyChain(trace);
@@ -642,7 +775,6 @@ async function onVerify(btn) {
     btn.disabled = false;
     btn.textContent = 'verify chain';
     note.textContent = 'This browser could not run the check. It needs a secure (https) page.';
-    note.hidden = false;
     return;
   }
   btn.disabled = false;
@@ -651,7 +783,6 @@ async function onVerify(btn) {
   note.textContent = ok
     ? 'Every entry matches its hash and the chain head in this report. It does not prove the server behaved honestly.'
     : 'The hashes do not match, so this transcript was changed after it was hashed. Do not rely on it.';
-  note.hidden = false;
 }
 
 // --- report actions -----------------------------------------------------------------------
@@ -670,12 +801,6 @@ reportEl.addEventListener('click', (e) => {
   if (verify) return onVerify(verify);
   if (e.target.closest('#download-btn')) return download();
   if (e.target.closest('#enable-live')) return goHome('#allow-write');
-  const node = e.target.closest('[data-node]');
-  if (node) {
-    const on = node.getAttribute('aria-pressed') !== 'true';
-    for (const b of reportEl.querySelectorAll('[data-node]')) b.setAttribute('aria-pressed', String(on && b === node));
-    drawGraph();
-  }
 });
 
 $('#example-btn').addEventListener('click', async () => {
@@ -691,3 +816,4 @@ $('#example-btn').addEventListener('click', async () => {
 });
 
 loadTargets();
+loadStory();

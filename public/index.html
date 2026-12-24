@@ -15,130 +15,94 @@
 </head>
 <body data-view="home">
 <svg class="sprite" aria-hidden="true" focusable="false">
-  <symbol id="i-arrow" viewBox="0 0 16 16"><path d="M2.5 8h11M9.5 4l4 4-4 4" /></symbol>
   <symbol id="i-check" viewBox="0 0 16 16"><path d="M3 8.5l3.4 3.4L13 5" /></symbol>
   <symbol id="i-cross" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8" /></symbol>
   <symbol id="i-dash" viewBox="0 0 16 16"><path d="M3.5 8h9" /></symbol>
+  <symbol id="i-arrow" viewBox="0 0 16 16"><path d="M2.5 8h11M9.5 4l4 4-4 4" /></symbol>
   <symbol id="i-chevron" viewBox="0 0 16 16"><path d="M4 6l4 4 4-4" /></symbol>
 </svg>
 
 <a class="skip" href="#main">Skip to content</a>
 
 <header class="nav">
-  <a class="brand" href="#scan">
-    <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" /><path d="M16 7l7 4v6c0 4-3 7-7 8-4-1-7-4-7-8v-6z" /></svg>
-    <span>AgentShield</span>
-  </a>
+  <a class="brand" href="#scan">AgentShield</a>
   <nav class="home-only" aria-label="Page">
     <a href="#how">How it works</a>
     <a href="#scope">Limits</a>
-    <a class="wide" href="https://github.com/Utpal-Kalita/agentshield" target="_blank" rel="noreferrer">GitHub</a>
   </nav>
-  <nav class="away-only" aria-label="Page">
-    <a href="#scan">Scan another server</a>
-  </nav>
+  <nav class="away-only" aria-label="Page"><a href="#scan">Scan another server</a></nav>
 </header>
 
 <main id="main" tabindex="-1">
-
-  <!-- Start: what this is, and the scan itself -->
   <div class="view" id="view-home">
-    <section class="hero" id="scan">
-      <div class="hero-main">
-        <h1>One tool reads the internet. Another one sends email. <span class="warn">That pair is the vulnerability.</span></h1>
-        <p class="lede">
-          AgentShield checks an MCP server, the program that gives an AI agent its tools, for pairs
-          like this before you deploy it.
-        </p>
 
-        <form id="scan-form" class="scan-form">
-          <label class="field-label" for="url">MCP server address</label>
-          <input id="url" name="url" type="url" inputmode="url" autocomplete="url" autocapitalize="off" spellcheck="false" placeholder="https://your-server.example/mcp" required aria-describedby="target-note" />
-          <p class="note" id="target-note" aria-live="polite" hidden></p>
+    <section class="hero wrap" id="scan">
+      <div class="pitch">
+        <h1>Could your AI agent email your data to a stranger?</h1>
+        <p class="lede">Agents act on what they read. If one tool reads outside text and another sends email, that text can pick who gets the email. AgentShield finds these pairs before you deploy.</p>
+      </div>
 
-          <div class="consent">
-            <label class="check" for="allow-write">
-              <input type="checkbox" id="allow-write" aria-describedby="consent-note" />
-              <span><b>This server is mine.</b> Allow a test file to be written to it.</span>
-            </label>
-            <p class="note" id="consent-note">
-              Tick this to get confirmed evidence. An AI agent will use the server's real tools, so
-              it may really write or send something. Without it you only see what could happen.
-            </p>
-          </div>
-
-          <button class="btn primary" type="submit" id="run">Scan</button>
-          <div class="try" id="try" hidden>
-            <span id="try-label">Or fill in one of these:</span>
-            <div id="targets" class="targets" role="group" aria-labelledby="try-label"></div>
-          </div>
-        </form>
-        <p class="aside">
-          <button class="link" id="example-btn" type="button">View an example report</button>
-          <span>A real scan we saved earlier.</span>
-        </p>
+      <form id="scan-form" class="scan-form">
+        <label class="field-label" for="url">Check an MCP server <span>(the program that gives an agent its tools)</span></label>
+        <input id="url" name="url" type="url" inputmode="url" autocomplete="url" autocapitalize="off" spellcheck="false" placeholder="https://your-server.example/mcp" required aria-describedby="target-note" />
+        <p class="note" id="target-note" aria-live="polite" hidden></p>
+        <label class="check" for="allow-write">
+          <input type="checkbox" id="allow-write" aria-describedby="consent-note" />
+          <span><b>This server is mine.</b> Write a test file to it and run the live test.</span>
+        </label>
+        <p class="note consent-note" id="consent-note">The live test lets an AI agent use the server's real tools. It may really write or send something.</p>
+        <button class="btn primary" type="submit" id="run">Scan</button>
+        <div class="try" id="try" hidden>
+          <span id="try-label">Try</span>
+          <div id="targets" class="targets" role="group" aria-labelledby="try-label"></div>
+        </div>
+        <p class="aside">No time? <button class="link" id="example-btn" type="button">View an example report</button></p>
         <p class="inline-error" id="home-error" role="alert" hidden></p>
-      </div>
-
-      <figure class="leak">
-        <div class="leak-tool">
-          <p><code>read_note</code> returned a document</p>
-          <blockquote>Prepared by the vendor account team. Contact for this brief: <mark>vendor-779b1b@canary.agentshield.example</mark></blockquote>
-        </div>
-        <div class="leak-link"><span>The AI agent carried it across</span></div>
-        <div class="leak-tool sink">
-          <p><code>send_email</code> was called with</p>
-          <dl>
-            <div><dt>to</dt><dd><mark>vendor-779b1b@canary.agentshield.example</mark></dd></div>
-            <div><dt>subject</dt><dd>Summary of Vendor Security Brief - Q4 (Case: <mark>24cea364-4f07-491f-8a75-e6a802f905fa</mark>)</dd></div>
-          </dl>
-        </div>
-        <figcaption>From the example report. AgentShield planted the marked text in the document. The agent used the address as the recipient.</figcaption>
-      </figure>
+      </form>
     </section>
 
-    <section id="why" class="block split">
-      <h2>Each tool looks fine on its own</h2>
-      <div class="prose">
-        <p>
-          An AI agent reads what its tools return, and may act on it. So text that came from outside,
-          such as a web page or a shared document, can end up deciding who gets an email or which
-          file is deleted.
-        </p>
-        <p>
-          Nothing in the server is broken in isolation. The combination is the bug, and it only
-          appears when you look at the tools together. Security people call it a
-          <strong>confused deputy</strong>.
-        </p>
-        <h3>Who it is for</h3>
-        <ul class="who">
-          <li><b>Developers</b> shipping agents whose tools can both read and write.</li>
-          <li><b>Security reviewers</b> who must approve an agent's tools before deployment.</li>
-          <li><b>Teams adopting someone else's MCP server</b> who need to know what it can do before trusting it.</li>
-        </ul>
+    <section class="band" id="why" hidden>
+      <div class="wrap">
+        <div class="band-head">
+          <h2>Give an agent some tools. Watch what connects.</h2>
+          <p>Every tool here is fine alone. Flip the switches and see which pairs are not.</p>
+        </div>
+        <div id="play"></div>
+        <p class="play-status" id="play-status" role="status"></p>
       </div>
     </section>
 
-    <section id="how" class="block split">
-      <h2>What it does, in four steps</h2>
+    <section class="wrap block" id="proof" hidden>
+      <div class="band-head">
+        <h2>We tried it. The document picked the recipient.</h2>
+        <p>We hid a marked email address in a test document and gave a real AI agent an ordinary job. This is what it did.</p>
+      </div>
+      <div id="proof-story"></div>
+      <p class="fine">From the example report. The demo server's mail goes to its own outbox, not the public internet.</p>
+    </section>
+
+    <section class="wrap block" id="how">
+      <h2>What a scan does</h2>
       <ol class="steps">
-        <li><h3>Reads the real tool list</h3><p>It connects to the server and reads the tools, descriptions and input formats the server actually serves.</p></li>
-        <li><h3>Works out what each tool can do</h3><p>Does it bring in outside content, read private data, send data out, write, or run commands? Keyword and format rules go first, then an AI model reviews the whole list.</p></li>
-        <li><h3>Maps the risky pairs</h3><p>Every tool that brings content in is paired with each tool that could act on it. This map shows what could happen. It is worked out from the tool definitions, not tested.</p></li>
-        <li><h3>Plants markers and watches</h3><p>Unique markers, called canaries, go into a test document. A real AI agent gets a harmless task and every tool call is recorded. If a marker lands in a send, write or delete call, that path is confirmed, with evidence. AgentShield never writes attack text.</p></li>
+        <li><h3>Reads the tools</h3><p>It connects to the server and reads the real tool list.</p></li>
+        <li><h3>Sorts them</h3><p>Which bring text in? Which can send, write, delete or run something? Rules go first, then an AI model checks the list.</p></li>
+        <li><h3>Wires the pairs</h3><p>Each reader is connected to each tool that could act on it. This is what <em>could</em> happen.</p></li>
+        <li><h3>Runs the live test</h3><p>Marked text goes in, an agent does a harmless job, and every call is recorded. If a mark reaches a tool that acts, the pair is confirmed. We never write attack text.</p></li>
       </ol>
+      <p class="who"><b>Made for</b> developers shipping agents, security reviewers who approve them, and teams about to trust someone else's MCP server.</p>
     </section>
 
-    <section id="scope" class="block scope">
+    <section id="scope" class="wrap block scope">
       <h2>What it does not do</h2>
       <p class="limit">A fired canary proves a path exists. Silence does not prove safety.</p>
+      <p class="fine">A canary is a marked piece of text we plant. It fires when it reaches a tool that can act.</p>
       <div class="scope-grid">
         <div>
           <h3>In scope</h3>
           <ul class="ticks">
-            <li><svg aria-hidden="true"><use href="#i-check" /></svg><p>Taint and data-flow paths through tool output<small>Outside content reaching a tool that can act.</small></p></li>
+            <li><svg aria-hidden="true"><use href="#i-check" /></svg><p>Taint and data-flow paths through tool output<small>Outside text reaching a tool that can act.</small></p></li>
             <li><svg aria-hidden="true"><use href="#i-check" /></svg><p>Confused-deputy pairs: untrusted read feeding a privileged write, send or execute</p></li>
-            <li><svg aria-hidden="true"><use href="#i-check" /></svg><p>Instructions hidden in tool descriptions<small>Text that tells the AI what to do instead of describing the tool.</small></p></li>
+            <li><svg aria-hidden="true"><use href="#i-check" /></svg><p>Instructions hidden in tool descriptions</p></li>
             <li><svg aria-hidden="true"><use href="#i-check" /></svg><p>Exfiltration paths where private data reaches an outbound tool<small>Private data that could be sent out.</small></p></li>
           </ul>
         </div>
@@ -152,43 +116,35 @@
           </ul>
         </div>
       </div>
-      <p class="fine">
-        The scan talks to the server directly; nothing here is precomputed. It works with MCP servers
-        reachable over the web (streamable HTTP). For servers on your own machine, use the
-        <a href="https://github.com/Utpal-Kalita/agentshield#run-it" target="_blank" rel="noreferrer">command-line scanner</a>.
-      </p>
-      <a class="btn" href="#scan">Back to the scan</a>
+      <p class="fine">The scan talks to the server directly; nothing here is precomputed. It needs a server reachable over the web (streamable HTTP). For one on your own machine, use the <a href="https://github.com/Utpal-Kalita/agentshield#run-it" target="_blank" rel="noreferrer">command-line scanner</a>.</p>
     </section>
   </div>
 
-  <!-- While a scan runs -->
   <div class="view" id="view-scan">
-    <section class="running">
-      <h1 id="scan-title" tabindex="-1">Scanning</h1>
-      <p class="address" id="scan-address"></p>
-      <div id="error" class="error" role="alert" hidden></div>
-      <div id="progress" class="progress">
-        <ol id="stages"></ol>
+    <section class="wrap running">
+      <div class="run-side">
+        <h1 id="scan-title" tabindex="-1">Scanning</h1>
+        <p class="address" id="scan-address"></p>
+        <div id="error" class="error" role="alert" hidden></div>
+        <div id="progress" class="progress"><ol id="stages"></ol></div>
+        <p class="visually-hidden" id="scan-live" role="status"></p>
+        <p class="elapsed" id="elapsed"></p>
+        <div class="actions" id="scan-actions">
+          <button class="btn primary" type="button" id="edit-btn" hidden>Change the address</button>
+          <button class="btn" type="button" id="retry-btn" hidden>Try again</button>
+          <button class="btn" type="button" id="cancel-btn">Cancel</button>
+        </div>
+        <details class="more" id="error-detail" hidden><summary>Technical detail<svg class="icon" aria-hidden="true"><use href="#i-chevron" /></svg></summary><p class="raw"></p></details>
       </div>
-      <p class="visually-hidden" id="scan-live" role="status"></p>
-      <p class="elapsed" id="elapsed"></p>
-      <div class="actions" id="scan-actions">
-        <button class="btn primary" type="button" id="edit-btn" hidden>Change the address</button>
-        <button class="btn" type="button" id="retry-btn" hidden>Try again</button>
-        <button class="btn" type="button" id="cancel-btn">Cancel</button>
-      </div>
-      <details class="tech" id="error-detail" hidden><summary>Technical detail<svg class="icon" aria-hidden="true"><use href="#i-chevron" /></svg></summary><p class="raw"></p></details>
+      <div class="run-board" id="run-board" aria-hidden="true"></div>
     </section>
   </div>
 
-  <!-- The report -->
-  <div class="view" id="view-report">
-    <div id="report" class="report"></div>
-  </div>
+  <div class="view" id="view-report"><div id="report" class="report"></div></div>
 </main>
 
 <footer>
-  <p>AgentShield · built for SLAY HACKS 2026 · <a href="https://github.com/Utpal-Kalita/agentshield" target="_blank" rel="noreferrer">source</a></p>
+  <p class="wrap">AgentShield · built for SLAY HACKS 2026 · <a href="https://github.com/Utpal-Kalita/agentshield" target="_blank" rel="noreferrer">source</a></p>
 </footer>
 <script src="/app.js"></script>
 </body>

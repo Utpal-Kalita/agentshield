@@ -4,3 +4,4 @@ node_modules/
 scans/*.json
 !scans/demo-report.json
 .env
+.claude/settings.local.json
